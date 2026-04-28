@@ -1,0 +1,122 @@
+pip install pandas scikit-learn matplotlib seaborn
+
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+from sklearn.metrics import accuracy_score, classification_report, mean_squared_error
+
+
+
+df = pd.read_csv("/content/.config/advanced_materials_dataset.csv")
+
+
+print("Dataset Preview:\n", df.head())
+
+X = df.drop("Class", axis=1)
+y = df["Class"]
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+clf = RandomForestClassifier(n_estimators=100)
+clf.fit(X_train, y_train)
+
+
+y_pred = clf.predict(X_test)
+
+print("\n--- Classification Results ---")
+accuracy = accuracy_score(y_test, y_pred)
+print("Accuracy:", accuracy)
+print(classification_report(y_test, y_pred))
+
+X_reg = df.drop(["Tensile_Strength(MPa)", "Class"], axis=1)
+y_reg = df["Tensile_Strength(MPa)"]
+
+Xr_train, Xr_test, yr_train, yr_test = train_test_split(X_reg, y_reg, test_size=0.2, random_state=42)
+
+reg = RandomForestRegressor(n_estimators=100)
+reg.fit(Xr_train, yr_train)
+
+yr_pred = reg.predict(Xr_test)
+
+print("\n--- Regression Results ---")
+mse = mean_squared_error(yr_test, yr_pred)
+print("Mean Squared Error:", mse)
+
+import seaborn as sns
+import matplotlib.pyplot as plt
+from sklearn.metrics import confusion_matrix
+
+!pip install streamlit
+
+cm = confusion_matrix(y_test, y_pred)
+sns.heatmap(cm, annot=True, fmt="d")
+plt.title("Confusion Matrix")
+plt.show()
+
+%%writefile app.py
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+from sklearn.metrics import accuracy_score, classification_report, mean_squared_error
+import streamlit as st
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+# Load data
+df = pd.read_csv("/content/.config/advanced_materials_dataset.csv")
+
+# --- Classification Model ---
+X = df.drop("Class", axis=1)
+y = df["Class"]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+clf = RandomForestClassifier(n_estimators=100)
+clf.fit(X_train, y_train)
+y_pred = clf.predict(X_test)
+accuracy = accuracy_score(y_test, y_pred)
+
+# --- Regression Model ---
+X_reg = df.drop(["Tensile_Strength(MPa)", "Class"], axis=1)
+y_reg = df["Tensile_Strength(MPa)"]
+Xr_train, Xr_test, yr_train, yr_test = train_test_split(X_reg, y_reg, test_size=0.2, random_state=42)
+reg = RandomForestRegressor(n_estimators=100)
+reg.fit(Xr_train, yr_train)
+yr_pred = reg.predict(Xr_test)
+mse = mean_squared_error(yr_test, yr_pred)
+
+# --- Streamlit App ---
+st.title("Advanced Material Property Predictor")
+st.subheader("Enter Material Properties")
+
+density = st.number_input("Density (kg/m³)", value=5000.0)
+tensile = st.number_input("Tensile Strength (MPa)", value=300.0)
+hardness = st.number_input("Hardness (HB)", value=100.0)
+thermal = st.number_input("Thermal Conductivity (W/mK)", value=50.0)
+elastic = st.number_input("Elastic Modulus (GPa)", value=100.0)
+
+if st.button("Predict"):
+    input_class = pd.DataFrame([[density, tensile, hardness, thermal, elastic]],
+                               columns=X.columns)
+
+    class_result = clf.predict(input_class)[0]
+    class_prob = clf.predict_proba(input_class)
+
+    input_reg = pd.DataFrame([[density, hardness, thermal, elastic]],
+                              columns=X_reg.columns)
+
+    tensile_pred = reg.predict(input_reg)[0]
+
+    st.success(f"Predicted Material Type: {class_result}")
+    st.info(f"Predicted Tensile Strength: {round(tensile_pred,2)} MPa")
+
+    prob_df = pd.DataFrame(class_prob, columns=clf.classes_)
+    st.subheader("Prediction Confidence")
+    st.bar_chart(prob_df.T)
+
+st.markdown("---")
+st.subheader("Model Performance")
+st.write(f"Classification Accuracy: {round(accuracy*100,2)}%")
+st.write(f"Regression MSE: {round(mse,2)}")
+
+
+!pip install streamlit pandas scikit-learn
+!streamlit run app.py
